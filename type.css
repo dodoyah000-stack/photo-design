@@ -1,0 +1,25 @@
+@import url("faces.css");
+:root{--heading:Fplex,Fnoto,sans-serif;--reading:Feul,serif}
+body h1,body .name,body .track b,body .brand,body h2{font-family:var(--heading);font-weight:700;letter-spacing:-.035em}
+body .text,body .poem,body .lyrics p,body .sub,body .line{font-family:var(--reading);font-weight:400;letter-spacing:0}
+body .text,body .poem{font-size:clamp(18px,1.5vw,21px);line-height:2.05}
+body .line{font-size:15px}
+body .fontLink{margin-right:19px;font-size:14px;white-space:nowrap}
+body .fontLink:hover{text-decoration:underline}
+body #modern,body #classic{white-space:nowrap}
+@media(max-width:560px){body .fontLink{font-size:13px;margin-right:12px}body #modern,body #classic{font-size:12px;margin-right:12px;padding:5px 9px}body .brand{font-size:15px;gap:5px}body .brand svg{width:24px}body #info{font-size:13px}}
+@media(max-width:355px){body .brand svg{display:none}}
+.single h1,.single h2,.single .name,.single .track b,.single .brand{font-weight:400}
+
+header .brand{display:inline-flex;align-items:center;min-height:44px}
+body header .brand svg.viewfinder{display:block;width:135px;height:auto}
+.clubLogo{display:flex;justify-content:center;margin:4px auto 28px}
+.clubLogo svg.viewfinder{width:min(200px,75vw);height:auto}
+@media(max-width:560px){
+ body header .brand svg.viewfinder{width:clamp(87px,30vw,118px)}
+ body #classic,body #modern{margin-right:10px;padding:5px 7px}
+}
+@media(max-width:365px){
+ body #classic,body #modern,body .fontLink,body #info{font-size:11px}
+ body #classic,body #modern,body .fontLink{margin-right:6px}
+}
