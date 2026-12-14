@@ -23,3 +23,12 @@ body header .brand svg.viewfinder{display:block;width:135px;height:auto}
  body #classic,body #modern,body .fontLink,body #info{font-size:11px}
  body #classic,body #modern,body .fontLink{margin-right:6px}
 }
+
+/* 전시 제목 */
+body .album h1,body .hero h1,body dialog .clubLogo + h2,
+body dialog h2:has(+ p + img[src="00.png"]){
+  font-family:Feul,"AppleMyungjo","Batang",serif;
+  font-weight:700;
+  letter-spacing:-.025em;
+  line-height:1.28;
+}
