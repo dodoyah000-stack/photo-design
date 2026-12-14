@@ -1,0 +1,35 @@
+.intro-row{display:flex;align-items:center;flex-wrap:wrap;grid-column:1/-1;padding:13px 0;--space:19px;--mark:32px;--art:61px;--shade:#ffd8ca;--mat:#ffffff10}
+.intro-toggle{display:flex;align-items:center;gap:var(--space);font-weight:bold;flex:1;min-height:44px;white-space:nowrap}
+.intro-symbol{width:var(--mark);height:20px}
+.intro-art{display:grid;place-items:center;color:var(--shade);background:var(--mat);width:var(--art);height:61px;border-radius:5px}
+.intro-stop,.is-playing .intro-go,.intro-row:not(.was-played) .intro-credit,.intro-row audio{display:none}
+.is-playing .intro-stop{display:block}
+.is-playing .intro-art{background:var(--shade);color:#201b1a}
+.intro-seek{width:35%;height:36px;accent-color:var(--shade);margin:0 6px;cursor:pointer}
+.intro-seek:disabled{visibility:hidden}
+.intro-time{font:14px/1.5 sans-serif;font-variant-numeric:tabular-nums;opacity:.8;width:54px;text-align:center}
+.intro-warning,.intro-credit{width:100%;font-size:12px;line-height:1.8;opacity:.84;overflow-wrap:anywhere;margin-top:10px}
+.intro-credit a{text-decoration:underline;text-underline-offset:3px}
+.intro-row .intro-credit{padding-left:calc(var(--mark) + var(--space))}
+#items .intro-row{--mark:18px;--art:138px;--space:26px;--shade:#394d60;--mat:#edf1f4;padding:19px 4px;border-bottom:1px solid #dedfe1}
+#items .intro-row:hover{background:#f6f8fa}
+#items .intro-art{height:92px;border-radius:0}
+#items .intro-toggle{font-weight:400}
+#items .is-playing .intro-art{color:#fff}
+@media(max-width:720px){
+.intro-row{--mark:19px;--space:11px;--art:52px;padding:11px 0}
+.intro-art{height:52px}
+.intro-time{width:36px;font-size:12px}
+.intro-seek{width:25%}
+.intro-row .intro-credit{padding-left:0}
+}
+@media(max-width:650px){
+#items .intro-row{--mark:14px;--art:82px;--space:12px;padding:16px 0}
+#items .intro-art{height:74px}
+#items .intro-seek{width:19%}
+}
+@media(max-width:350px){
+.intro-row .intro-seek,#items .intro-seek{order:2;width:100%;margin:0}
+.intro-row .intro-seek:disabled{display:none}
+.intro-row .intro-credit{order:3}
+}
