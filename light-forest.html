@@ -1479,18 +1479,58 @@ function motionPoint(x,y,width,height,mode,split,time,pointX=.75,pointY=.75){
   return [x,y];
 }
 let activeDrawings=0;
-function makeJourney(random=Math.random){
- const startRight=random()<.5, points=[];let y=.58+random()*.25;
- for(let i=0;i<7;i++){points.push({x:(i%2===0?startRight:!startRight)?.77+random()*.12:.07+random()*.12,y});y=Math.max(.55,Math.min(.88,y+(random()-.5)*.25));}
- points[0].x=.04+random()*.92;points[6]=points[0];return {points,legSeconds:13+random()*9,phase:random()*Math.PI*2};
-}
-function journeyPosition(journey,elapsed){
- elapsed%=journey.legSeconds*6;const leg=Math.min(5,Math.floor(elapsed/journey.legSeconds)),from=journey.points[leg],to=journey.points[leg+1],direction=to.x>from.x?1:-1;
- if(elapsed>=journey.legSeconds*6)return {x:to.x,y:to.y+Math.sin(elapsed*.7+journey.phase)*.002,direction,tilt:0,finished:true};
- const p=(elapsed-leg*journey.legSeconds)/journey.legSeconds,e=p*p*(3-2*p);
- return {x:from.x+(to.x-from.x)*e,y:from.y+(to.y-from.y)*e-Math.abs(Math.sin(elapsed*3.2))*.004,direction,tilt:Math.sin(elapsed*1.6)*.6,finished:false};
-}
 
+const woodland=true;
+function spawnPoint(random,occupied,portrait){
+ const cols=portrait?4:5,rows=20/cols;
+ const spots=Array.from({length:20},(_,i)=>({x:(i%cols+.35+random()*.3)/cols,v:(Math.floor(i/cols)+.32+random()*.36)/rows,load:0}));
+ for(const p of occupied){
+  const c=Math.min(cols-1,Math.max(0,Math.floor(p.x*cols)));
+  const r=Math.min(rows-1,Math.max(0,Math.floor(p.v*rows)));
+  spots[r*cols+c].load++;
+ }
+ const min=Math.min(...spots.map(s=>s.load));
+ let best,score=-1;
+ for(const p of spots){
+  if(p.load!==min)continue;
+  let distance=3;
+  for(const other of occupied)distance=Math.min(distance,Math.hypot((p.x-other.x)*cols,(p.v-other.v)*rows));
+  const value=distance+random()*.24;
+  if(value>score){best=p;score=value}
+ }
+ return best;
+}
+function makeJourney(random=Math.random,occupied=[],portrait=false){
+ const start=spawnPoint(random,occupied,portrait);
+ const phase=random()*Math.PI*2,tempo=.74+random()*.59;
+ let right=start.x<.22?true:start.x>.78?false:random()<.5;
+ const points=[start],times=[0],bends=[];
+ for(let i=0;i<6;i++){
+  const prev=points[i],x=right?.72+random()*.26:.02+random()*.26;
+  const v=woodland?Math.max(.05,Math.min(.95,prev.v+(random()-.5)*.85)):.06+random()*.88;
+  points.push({x,v});
+  bends.push((random()-.5)*(woodland?.08:.23));
+  times.push(times[i]+(woodland?19:11)*(.22+Math.abs(x-prev.x))*(.8+random()*.4)/tempo);
+  right=!right;
+ }
+ return {points,times,bends,phase,tempo};
+}
+function journeyPosition(j,t){
+ const end=j.times[6],back=woodland&&Math.floor(t/end)%2===1;
+ const local=woodland?(back?end-t%end:t%end):Math.min(t,end);
+ let i=0;while(i<5&&local>=j.times[i+1])i++;
+ const a=j.points[i],b=j.points[i+1],p=(local-j.times[i])/(j.times[i+1]-j.times[i]);
+ const u=p*p*(3-2*p),wave=t*j.tempo+j.phase;
+ let x=a.x+(b.x-a.x)*u,v=a.v+(b.v-a.v)*u+Math.sin(Math.PI*p)*j.bends[i];
+ const finished=!woodland&&t>=end;
+ if(finished){
+  const drift=(t-end)*j.tempo;
+  x+=(j.points[0].x-x)*(1-Math.exp(-drift/9))+.018*Math.sin(drift*.48);
+  v+=(j.points[0].v-v)*(1-Math.exp(-drift/9))+.045*Math.sin(drift*.66);
+ }
+ v=Math.max(.01,Math.min(.99,v+Math.min(1,t)*Math.sin(wave*1.35)*(woodland?.009:.022)));
+ return {x,v,y:woodland?.55+.33*v:v,direction:(b.x>a.x?1:-1)*(back?-1:1),tilt:woodland?Math.sin(wave*3)*.9:Math.sin(wave)*3+(finished?0:(b.v-a.v)*(back?-1:1)*10),finished};
+}
 function neonInk(data){
  let r=0,g=0,b=0,count=0;
  for(let i=0;i<data.length;i+=4){
@@ -1593,6 +1633,7 @@ function animateDrawing(canvas,source,mode,split,paused=()=>false,pointX=.75,poi
    const hint=document.querySelector('#feet');
    hint.textContent=walker?'다리 '+walker.count+'개를 찾았어요. 걸음이 어색하면 분리 높이를 조절해 보세요.':'다리가 구분되지 않아 몸을 살짝 흔들어요. 발 사이가 보이도록 높이를 조절해 보세요.';
   }
+  const pace=.76+Math.random()*.55,offset=Math.random()*6.28;
   activeDrawings++;
   let frame,last,drawnAt=0,elapsed=0,stopped=false;
   function triangle(a,b,c,da,db,dc){
@@ -1615,17 +1656,17 @@ function animateDrawing(canvas,source,mode,split,paused=()=>false,pointX=.75,poi
     if(stopped)return;
     if(last!==undefined&&!paused())elapsed+=Math.min(now-last,80)/1000;
     last=now;
-    onFrame(elapsed);
+    onFrame(elapsed);const action=elapsed*pace+offset;
     if(now-drawnAt<(activeDrawings>24?85:45)){frame=requestAnimationFrame(draw);return;}
     drawnAt=now;
     ctx.clearRect(0,0,canvas.width,canvas.height);
 
-    if(walker){walker.paint(ctx,elapsed,padding);frame=requestAnimationFrame(draw);return}
+    if(walker){walker.paint(ctx,action,padding);frame=requestAnimationFrame(draw);return}
     const columns=activeDrawings>12?5:9,rows=activeDrawings>12?7:12;
     for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
       const a=[col*width/columns,row*height/rows],b=[(col+1)*width/columns,a[1]];
       const c=[a[0],(row+1)*height/rows],d=[b[0],c[1]];
-      const points=[a,b,c,d].map(point=>motionPoint(...point,width,height,mode,split,elapsed,pointX,pointY));
+      const points=[a,b,c,d].map(point=>motionPoint(...point,width,height,mode,split,action,pointX,pointY));
       triangle(a,b,c,points[0],points[1],points[2]);
       triangle(b,d,c,points[1],points[3],points[2]);
     }
@@ -1819,7 +1860,9 @@ if (upload!==null) {
      canvas.dataset.look=entry.look||'glow';
      creature.append(canvas);
      canvas.setAttribute('aria-label','전시된 색칠 동물');
-     const journey=makeJourney();
+     const occupied=Array.from(shown.values(),el=>el.spot).filter(Boolean);
+     const journey=makeJourney(Math.random,occupied,reef.clientHeight>reef.clientWidth);
+     creature.spot=journey.points[0];
      const preferredWidth=215+Math.random()*100;
      shown.set(name,creature);reef.append(creature);
      const drawing=new Image(); drawing.crossOrigin='anonymous';
@@ -1837,14 +1880,14 @@ if (upload!==null) {
         ctx.putImageData(pic,0,0);
        }
        function travel(elapsed){
-         const position=journeyPosition(journey,elapsed);
+         const position=journeyPosition(journey,elapsed);creature.spot=position;
          const depth=.63+position.y*.6;
-         const width=Math.min(preferredWidth*depth*Math.min(1,Math.sqrt(9/shown.size)),reef.clientWidth*.39,reef.clientHeight*.225*canvas.width/canvas.height);
+         const width=Math.min(preferredWidth*depth*Math.min(1,Math.sqrt(9/shown.size)),reef.clientWidth*(shown.size>10?.215:.39),reef.clientHeight*(shown.size>10?.154:.225)*canvas.width/canvas.height);
          creature.style.zIndex=String(10+Math.round(position.y*100));
          const height=width*canvas.height/canvas.width;
          const margin=18;
          const x=margin+position.x*Math.max(0,reef.clientWidth-width-margin*2);
-         const y=reef.clientHeight*(.798+(position.y-.55)*.49)-height*.88;
+         const y=reef.clientHeight*(.69+position.v*.275)-height*.88;
          creature.style.width=width+'px';
          creature.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
          canvas.style.transform='rotate('+position.tilt.toFixed(2)+'deg) scaleX('+position.direction+')';
