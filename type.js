@@ -9,14 +9,11 @@ const variants=[
  ['busan','부산단디명조','획의 대비가 선명한 명조','busan','busan'],
  ['mapo','마포금빛나루','손글씨의 느낌이 있는 명조','mapo','mapo']
 ]
-const q=new URLSearchParams(location.search),key=q.get('font')||'mix',v=variants.find(x=>x[0]===key)||variants[0],catalog=document.querySelector('#samples'),classic=location.pathname.endsWith('classic.html')||q.get('view')==='classic',base=classic?'classic.html':'./'
+const q=new URLSearchParams(location.search),key=q.get('font')||'mix',v=variants.find(x=>x[0]===key)||variants[0],catalog=document.querySelector('#samples'),base='./'
 function apply(el,x){el.style.setProperty('--heading','F'+x[3]+',Fnoto,sans-serif');el.style.setProperty('--reading','F'+x[4]+',Fnoto,serif');if(x[0]==='mapo')el.classList.add('single')}
 if(catalog){
- document.body.classList.toggle('paper',classic)
  const w=works.find(x=>'#'+x.n===location.hash)||works[1]
  document.querySelector('#back').href=base+'?font='+v[0]+location.hash
- document.querySelector('#switch').href='fonts.html?view='+(classic?'music':'classic')+'&font='+v[0]+location.hash
- document.querySelector('#switch').textContent=classic?'어두운 배경 보기':'밝은 배경 보기'
  variants.forEach((x,i)=>{
  const box=document.createElement('section');apply(box,x)
  const url=base+'?font='+x[0]
@@ -28,10 +25,7 @@ if(catalog){
 apply(document.documentElement,v)
 const link=document.createElement('a');link.className='fontLink';link.textContent='글꼴 비교';document.querySelector('#info').before(link)
 function syncType(){
- const other=document.querySelector('#classic,#modern')
- other.textContent=classic?'뮤직 보기':'미술관 보기'
- other.href=(classic?'./':'classic.html')+'?font='+v[0]+location.hash
- link.href='fonts.html?view='+(classic?'classic':'music')+'&font='+v[0]+location.hash
+ link.href='fonts.html?font='+v[0]+location.hash
 }
 syncType();addEventListener('hashchange',syncType)
 })()
