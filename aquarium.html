@@ -1325,7 +1325,7 @@ function motionPoint(x,y,width,height,mode,split,time,pointX=.75,pointY=.75){
 let activeDrawings=0;
 
 const woodland=false;
-function spawnPoint(random,occupied,portrait){
+function spawnPoint(random,occupied,portrait,vertical=false){
  const cols=portrait?4:5,rows=20/cols;
  const spots=Array.from({length:20},(_,i)=>({x:(i%cols+.35+random()*.3)/cols,v:(Math.floor(i/cols)+.32+random()*.36)/rows,load:0}));
  for(const p of occupied){
@@ -1339,16 +1339,32 @@ function spawnPoint(random,occupied,portrait){
   if(p.load!==min)continue;
   let distance=3;
   for(const other of occupied)distance=Math.min(distance,Math.hypot((p.x-other.x)*cols,(p.v-other.v)*rows));
-  const value=distance+random()*.24;
+  const value=distance+random()*.24+(vertical&&p.v<1/rows?5:0);
   if(value>score){best=p;score=value}
  }
  return best;
 }
 function makeJourney(random=Math.random,occupied=[],portrait=false){
- const start=spawnPoint(random,occupied,portrait);
+ const vertical=!woodland&&occupied.length%4===1;
+ const start=spawnPoint(random,occupied,portrait,vertical);
  const phase=random()*Math.PI*2,tempo=.74+random()*.59;
  let right=start.x<.22?true:start.x>.78?false:random()<.5;
  const points=[start],times=[0],bends=[];
+ if(vertical){
+  // Six alternating legs, with slight lateral drift and no flip at the turn.
+  const face=start.x<.5?1:-1;
+  let down=start.v<.6;
+  for(let i=0;i<6;i++){
+   const prev=points[i];
+   const v=down?.78+random()*.17:.05+random()*.17;
+   const x=Math.max(.035,Math.min(.965,start.x+(random()-.5)*.15));
+   points.push({x,v});
+   bends.push((random()-.5)*.065);
+   times.push(times[i]+11*(.22+Math.abs(v-prev.v))*(.8+random()*.4)/tempo);
+   down=!down;
+  }
+  return {points,times,bends,phase,tempo,vertical,face};
+ }
  for(let i=0;i<6;i++){
   const prev=points[i],x=right?.72+random()*.26:.02+random()*.26;
   const v=woodland?Math.max(.05,Math.min(.95,prev.v+(random()-.5)*.85)):.06+random()*.88;
@@ -1366,6 +1382,10 @@ function journeyPosition(j,t){
  const a=j.points[i],b=j.points[i+1],p=(local-j.times[i])/(j.times[i+1]-j.times[i]);
  const u=p*p*(3-2*p),wave=t*j.tempo+j.phase;
  let x=a.x+(b.x-a.x)*u,v=a.v+(b.v-a.v)*u+Math.sin(Math.PI*p)*j.bends[i];
+ if(j.vertical){
+  x=Math.max(.015,Math.min(.985,x+Math.sin(Math.PI*p)*j.bends[i]));
+  v=a.v+(b.v-a.v)*u;
+ }
  const finished=!woodland&&t>=end;
  if(finished){
   const drift=(t-end)*j.tempo;
@@ -1373,6 +1393,7 @@ function journeyPosition(j,t){
   v+=(j.points[0].v-v)*(1-Math.exp(-drift/9))+.045*Math.sin(drift*.66);
  }
  v=Math.max(.01,Math.min(.99,v+Math.min(1,t)*Math.sin(wave*1.35)*(woodland?.009:.022)));
+ if(j.vertical)return {x:Math.max(0,Math.min(1,x)),v,y:v,direction:j.face,tilt:Math.sin(wave)*3,finished};
  return {x,v,y:woodland?.55+.33*v:v,direction:(b.x>a.x?1:-1)*(back?-1:1),tilt:woodland?Math.sin(wave*3)*.9:Math.sin(wave)*3+(finished?0:(b.v-a.v)*(back?-1:1)*10),finished};
 }
 function animateDrawing(canvas,source,mode,split,paused=()=>false,pointX=.75,pointY=.75,onFrame=()=>{}){
