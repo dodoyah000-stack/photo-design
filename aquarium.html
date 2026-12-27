@@ -1505,7 +1505,7 @@ const params=new URLSearchParams(location.search);
  const originService='https://drawing-aquarium-6zl7oo7.dodoyah000.chatgpt.site';
  const activeKey=params.get('screen')||params.get('send');
  if(/^[a-f0-9]{32}$/.test(activeKey||'')){
-   const fallback=()=>{const target=new URL(originService);target.searchParams.set(params.has('send')?'send':'screen',activeKey);location.replace(target.href)};
+   const fallback=()=>{if(document.querySelector('.fish.swimming'))return;const target=new URL(originService);target.searchParams.set(params.has('send')?'send':'screen',activeKey);location.replace(target.href)};
    fetch(originService+'/api/'+activeKey+'?details=1',{cache:'no-store'}).then(r=>{if(!r.ok || !(r.headers.get('content-type')||'').includes('application/json')) fallback()}).catch(fallback)
  }
 const upload=params.get('send');
@@ -1632,8 +1632,27 @@ if (upload!==null) {
  const shown=new Map(), pending=new Map(), hiddenKey='class-aquarium-hidden-v3-'+room;
  const hidden=new Set(JSON.parse(localStorage.getItem(hiddenKey)||'[]'));
  const motion=document.querySelector('#motion'), hide=document.querySelector('#hide');
+ // Only a deliberate local clear belongs in the persistent hidden set.
+ const missing=new Map();
+ let lastEntries=[];
+ const restore=document.createElement('button');
+ restore.textContent='숨긴 그림 다시 보기';
+ restore.hidden=true;
+ join.append(restore);
+ function restoreFish(){
+   hidden.clear();localStorage.removeItem(hiddenKey);
+   for(const entry of lastEntries)if(!shown.has(entry.name))pending.set(entry.name,entry);
+   if(join.open)join.close();
+   fillExhibition();
+ }
+ restore.onclick=restoreFish;
  function updateStatus(){
-   hide.disabled=shown.size+pending.size===0;
+   const canRestore=lastEntries.some(entry=>hidden.has(entry.name));
+   restore.hidden=!canRestore;
+   const onlyHidden=canRestore&&!shown.size&&!pending.size;
+   hide.textContent=onlyHidden?'다시 보기':'비우기';
+   hide.title=onlyHidden?'숨긴 그림 다시 보기':'현재 전시된 그림 숨기기';
+   hide.disabled=!onlyHidden&&shown.size+pending.size===0;
    empty.hidden=shown.size+pending.size>0;
    if(!empty.hidden)empty.textContent='QR을 스캔해 새 그림을 보내 주세요.';
  }
@@ -1644,15 +1663,16 @@ if (upload!==null) {
    motion.querySelector('.motion-glyph').textContent=paused?'▷':'Ⅱ';
    motion.title=paused?'배경과 그림 움직임 재생':'배경과 그림 움직임 멈추기';
  };
- function dismissFish(names){
+ function dismissFish(names,manual=true){
    for(const name of names){
-     hidden.add(name);
+     missing.delete(name);
+     if(manual)hidden.add(name);
      pending.delete(name);
      shown.get(name)?.stopMotion?.();
      shown.get(name)?.remove();
      shown.delete(name);
    }
-   if(names.length)localStorage.setItem(hiddenKey,JSON.stringify([...hidden].slice(-1000)));
+   if(manual&&names.length)localStorage.setItem(hiddenKey,JSON.stringify([...hidden].slice(-1000)));
    updateStatus();
  }
  const place=exhibitionMotion(reef,shown);
@@ -1692,7 +1712,32 @@ if (upload!==null) {
    }
    updateStatus();
  }
- hide.onclick=()=>dismissFish([...shown.keys(),...pending.keys()]);
+ hide.onclick=()=>!shown.size&&!pending.size?restoreFish():dismissFish([...shown.keys(),...pending.keys()]);
+ // A list is a discovery feed, not an instruction to delete a drawing.
+ // Require sustained absence and two explicit missing-file responses.
+ function reconcile(entries){
+   const present=new Set(entries.map(item=>item.name));
+   const now=Date.now();
+   for(const name of shown.keys()){
+     if(present.has(name)){missing.delete(name);continue}
+     let state=missing.get(name);
+     if(!state){missing.set(name,{next:now+12000,checks:0});continue}
+     if(state.busy||now<state.next)continue;
+     state.busy=true;
+     const ctrl=new AbortController();
+     const timeout=setTimeout(()=>ctrl.abort(),6000);
+     fetch(originService+'/api/'+room+'/'+name+'?verify='+now,{cache:'no-store',signal:ctrl.signal})
+      .then(async r=>{
+        if(missing.get(name)!==state)return;
+        if(r.status!==404){state.checks=0;return}
+        const result=await r.json();
+        if(missing.get(name)===state&&result.error==='missing'&&++state.checks>=2)
+          dismissFish([name],false);
+      }).catch(()=>{state.checks=0}).finally(()=>{
+        clearTimeout(timeout);state.busy=false;state.next=Date.now()+10000;
+      });
+   }
+ }
  let timer,inFlight=false;
  async function refresh(){
    clearTimeout(timer);
@@ -1704,8 +1749,9 @@ if (upload!==null) {
      const result=await fetch('https://drawing-aquarium-6zl7oo7.dodoyah000.chatgpt.site/api/'+room+'?details=1',{cache:'no-store',signal:controller.signal});
      if(!result.ok)throw new Error();
      const entries=await result.json();
-     const available=new Set(entries.map(entry=>entry.name));
-     dismissFish([...shown.keys(),...pending.keys()].filter(name=>!available.has(name)));
+     if(!Array.isArray(entries)||entries.some(e=>!e||typeof e.name!=='string'))throw new Error();
+     lastEntries=entries;
+     reconcile(entries);
      for(const entry of entries){
        if(!hidden.has(entry.name)&&!shown.has(entry.name)&&!pending.has(entry.name)){
          pending.set(entry.name,entry);
